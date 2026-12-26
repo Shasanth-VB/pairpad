@@ -106,6 +106,7 @@ function openRoom(r) {
   $("chat-log").replaceChildren();
   $("members").replaceChildren();
   $("output").textContent = "";
+  $("last-edit").textContent = "";
   $("stdin").value = "";
   setCode("");
   setAccess("READ");
@@ -161,11 +162,13 @@ function receive(message) {
     case "accepted":
       base = sent;
       version = message.version;
+      $("last-edit").textContent = "Last edit by you";
       waiting = false;
       scheduleSend();
       break;
     case "code":
       takeServerCode(message.code, message.version);
+      $("last-edit").textContent = "Last edit by " + message.by;
       scheduleSend();
       break;
     case "stale":
