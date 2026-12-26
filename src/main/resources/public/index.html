@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PairPad</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header>
+    <button id="home" class="brand">PairPad</button>
+    <div id="account" hidden>
+      <span id="whoami" class="muted"></span>
+      <button id="logout">Log out</button>
+    </div>
+  </header>
+
+  <p id="notice" role="status" hidden></p>
+
+  <main id="login" class="narrow" hidden>
+    <h1>Write code together</h1>
+    <p class="muted">Open a room, share its code, and edit the same file live.</p>
+    <form id="login-form" class="stack">
+      <label>Username <input id="username" autocomplete="username" required maxlength="20"></label>
+      <label>Password <input id="password" type="password" autocomplete="current-password" required minlength="8" maxlength="72"></label>
+      <div class="row">
+        <button class="primary" value="login">Log in</button>
+        <button value="register">Create account</button>
+      </div>
+    </form>
+  </main>
+
+  <main id="lobby" class="narrow" hidden>
+    <h1>Your rooms</h1>
+    <p id="no-rooms" class="muted">No rooms yet. Create one, or join with a code from a friend.</p>
+    <ul id="room-list"></ul>
+    <h2>Create a room</h2>
+    <form id="create-form" class="row">
+      <label>Name <input id="new-name" required maxlength="60"></label>
+      <label>Language
+        <select id="new-language">
+          <option value="java">Java</option>
+          <option value="python">Python</option>
+          <option value="javascript">JavaScript</option>
+          <option value="c">C</option>
+          <option value="c++">C++</option>
+        </select>
+      </label>
+      <button class="primary">Create</button>
+    </form>
+    <h2>Join a room</h2>
+    <form id="join-form" class="row">
+      <label>Room code <input id="join-code" required maxlength="8" autocapitalize="characters" autocomplete="off"></label>
+      <button>Join</button>
+    </form>
+  </main>
+
+  <main id="room" hidden>
+    <div class="room-bar">
+      <h1 id="room-name"></h1>
+      <span id="room-language" class="muted"></span>
+      <span id="status"></span>
+      <span class="spacer"></span>
+      <span class="muted">Code</span>
+      <strong id="room-code"></strong>
+      <button id="copy-code">Copy</button>
+      <button id="leave">Leave room</button>
+      <button id="disband" class="danger">Disband room</button>
+    </div>
+    <section class="work" aria-label="Code">
+      <div class="work-bar">
+        <span id="access" class="muted"></span>
+        <span class="spacer"></span>
+        <button id="download">Download</button>
+        <button id="run" class="primary">Run</button>
+      </div>
+      <div class="editor">
+        <pre id="lines" aria-hidden="true"></pre>
+        <textarea id="code" aria-label="Shared code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" maxlength="200000"></textarea>
+      </div>
+      <div class="console">
+        <label>Program input <textarea id="stdin" spellcheck="false" maxlength="10000"></textarea></label>
+        <div><span id="output-label">Output</span><pre id="output" role="status" aria-labelledby="output-label"></pre></div>
+      </div>
+    </section>
+    <aside>
+      <h2>People</h2>
+      <ul id="members"></ul>
+      <h2>Chat</h2>
+      <ol id="chat-log" aria-live="polite" tabindex="0" aria-label="Chat messages"></ol>
+      <form id="chat-form" class="row">
+        <input id="chat-text" aria-label="Message" placeholder="Message the room" maxlength="1000" autocomplete="off">
+        <button>Send</button>
+      </form>
+    </aside>
+    <dialog id="disband-dialog">
+      <form method="dialog">
+        <h2>Disband this room?</h2>
+        <p>The code and chat are deleted for everyone. This cannot be undone.</p>
+        <div class="row">
+          <button value="cancel" autofocus>Keep room</button>
+          <button value="disband" class="danger">Disband room</button>
+        </div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>

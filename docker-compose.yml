@@ -1,0 +1,13 @@
+# Only the database. Reads the password from .env
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: pairpad
+      MYSQL_USER: pairpad
+      MYSQL_PASSWORD: ${DB_PASSWORD:?copy .env.example to .env and set DB_PASSWORD}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports: ["127.0.0.1:3306:3306"]
+    volumes: ["db:/var/lib/mysql"]
+volumes:
+  db:
