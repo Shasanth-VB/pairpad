@@ -19,6 +19,7 @@ public class RoomServlet extends ApiServlet {
     private final transient RoomStore rooms;
     private final transient RoomHub hub;
     private final transient CodeRunner runner;
+    private final transient RunLimiter runLimiter = new RunLimiter();
 
     public RoomServlet(RoomStore rooms, RoomHub hub, CodeRunner runner) {
         this.rooms = rooms;
@@ -61,6 +62,7 @@ public class RoomServlet extends ApiServlet {
                 yield Map.of("ok", true);
             }
             case "POST run" -> {
+                runLimiter.take(user.id());
                 JsonNode body = body(request);
                 yield Map.of("output", runner.run(room.language(), Json.text(body, "code"), Json.text(body, "stdin")));
             }

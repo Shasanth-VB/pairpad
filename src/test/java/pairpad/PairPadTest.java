@@ -238,6 +238,17 @@ class PairPadTest {
     }
 
     @Test
+    void pressingRunTooOftenIsRefused() throws Exception {
+        Person host = new Person("host");
+        String code = host.createRoom();
+        String run = "{\"code\":\"x\",\"stdin\":\"\"}";
+        for (int i = 0; i < 10; i++) {
+            assertEquals(200, host.call("POST", "/rooms/" + code + "/run", run).statusCode());
+        }
+        assertEquals(429, host.call("POST", "/rooms/" + code + "/run", run).statusCode());
+    }
+
+    @Test
     void leavingLoggingOutAndDisbandingCloseTheRightTabs() throws Exception {
         Person host = new Person("host");
         Person guest = new Person("guest");
