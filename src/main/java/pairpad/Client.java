@@ -6,11 +6,13 @@ import jakarta.websocket.Session;
 import java.io.IOException;
 import java.util.ArrayDeque;
 import java.util.Queue;
+import java.util.UUID;
 
 /** One open browser tab. Messages wait in a queue, so one slow person cannot hold up the room. */
 class Client {
     private static final int MAX_QUEUED = 200;
 
+    final String id = UUID.randomUUID().toString();
     final User user;
     final String loginId;
     private final Session socket;

@@ -43,7 +43,7 @@ public class RoomServlet extends ApiServlet {
         String action = parts.length > 1 ? parts[1] : "";
         if (method.equals("POST") && action.equals("join")) {
             Room room = rooms.join(user, parts[0]);
-            hub.membersChanged(room);
+            hub.membersChanged(room.code());
             return room;
         }
         Room room = rooms.find(parts[0]);
@@ -51,13 +51,13 @@ public class RoomServlet extends ApiServlet {
         return switch (method + " " + action) {
             case "POST leave" -> {
                 rooms.leave(room, user);
-                hub.removeUser(room, user.id());
+                hub.removeUser(room.code(), user.id());
                 yield Map.of("ok", true);
             }
             case "PUT members" -> {
                 Access access = parseAccess(Json.text(body(request), "access"));
                 rooms.setAccess(room, user, parseId(parts), access);
-                hub.membersChanged(room);
+                hub.membersChanged(room.code());
                 yield Map.of("ok", true);
             }
             case "POST run" -> {
@@ -66,7 +66,7 @@ public class RoomServlet extends ApiServlet {
             }
             case "DELETE " -> {
                 rooms.disband(room, user);
-                hub.closeRoom(room);
+                hub.closeRoom(room.code());
                 yield Map.of("ok", true);
             }
             default -> throw notFound();

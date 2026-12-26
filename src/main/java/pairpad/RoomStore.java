@@ -220,12 +220,14 @@ public class RoomStore {
         }
     }
 
+    /** Two servers may save the same room, so an older version never replaces a newer one. */
     public void saveDocument(long roomId, Document document) throws SQLException {
         try (Connection c = db.connect(); PreparedStatement ps = c.prepareStatement(
-                "UPDATE rooms SET content = ?, version = ? WHERE id = ?")) {
+                "UPDATE rooms SET content = ?, version = ? WHERE id = ? AND version < ?")) {
             ps.setString(1, document.content());
             ps.setLong(2, document.version());
             ps.setLong(3, roomId);
+            ps.setLong(4, document.version());
             ps.executeUpdate();
         }
     }

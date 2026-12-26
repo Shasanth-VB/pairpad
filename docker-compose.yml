@@ -1,4 +1,4 @@
-# Only the database. Reads the password from .env
+# MySQL and Redis. Reads the database password from .env
 services:
   mysql:
     image: mysql:8.4
@@ -9,5 +9,8 @@ services:
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     ports: ["127.0.0.1:3306:3306"]
     volumes: ["db:/var/lib/mysql"]
+  redis:
+    image: redis:7
+    ports: ["127.0.0.1:6379:6379"]
 volumes:
   db:

@@ -23,7 +23,6 @@ public class RoomSocket extends Endpoint {
 
     private final RoomStore rooms;
     private final RoomHub hub;
-    private Room room;
     private LiveRoom live;
     private Client client;
 
@@ -41,10 +40,10 @@ public class RoomSocket extends Endpoint {
                 refuse(socket, "Please log in");
                 return;
             }
-            room = rooms.find(socket.getPathParameters().get("code"));
+            Room room = rooms.find(socket.getPathParameters().get("code"));
             Access access = rooms.requireMember(room, user);
             client = new Client(socket, user, login.getId(), access);
-            socket.setMaxTextMessageBufferSize(LiveRoom.MAX_CODE_LENGTH * 2 + 1000);
+            socket.setMaxTextMessageBufferSize(RoomHub.MAX_CODE_LENGTH * 2 + 1000);
             live = hub.enter(room, client);
             socket.addMessageHandler(String.class, (MessageHandler.Whole<String>) this::onMessage);
         } catch (ApiException | IllegalStateException e) {
@@ -59,7 +58,7 @@ public class RoomSocket extends Endpoint {
         try {
             JsonNode message = Json.parse(text);
             switch (Json.text(message, "type")) {
-                case "edit" -> live.edit(client, message.path("baseVersion").asLong(-1), Json.text(message, "code"));
+                case "edit" -> hub.edit(live, client, message.path("baseVersion").asLong(-1), Json.text(message, "code"));
                 case "chat" -> hub.chat(live, client.user, Json.text(message, "text"));
                 default -> throw new ApiException(400, "Unknown message type.");
             }
@@ -74,7 +73,7 @@ public class RoomSocket extends Endpoint {
     @Override
     public void onClose(Session socket, CloseReason reason) {
         if (live != null) {
-            hub.exit(room, live, client);
+            hub.exit(live, client);
         }
     }
 

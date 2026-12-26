@@ -23,7 +23,8 @@ public class App implements AutoCloseable {
     public App(Config config) throws Exception {
         db = new Database(config.dbUrl(), config.dbUser(), config.dbPassword());
         RoomStore rooms = new RoomStore(db);
-        hub = new RoomHub(rooms);
+        hub = new RoomHub(rooms, config.redisUrl().isBlank()
+                ? new MemoryLiveStore() : new RedisLiveStore(config.redisUrl()));
 
         Path workDir = Files.createTempDirectory("pairpad");
         tomcat.setBaseDir(workDir.toString());

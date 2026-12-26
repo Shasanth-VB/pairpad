@@ -17,6 +17,7 @@ import java.net.http.WebSocket;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.ResultSet;
+import java.util.Arrays;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
@@ -26,8 +27,10 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /** Starts the real server and talks to it the way browsers do. */
 class PairPadTest {
@@ -55,10 +58,17 @@ class PairPadTest {
     }
 
     private void startApp() throws Exception {
-        app = new App(new Config(0, dbUrl, System.getenv().getOrDefault("TEST_DB_USER", "sa"),
+        app = newServer();
+    }
+
+    /** Also uses Redis when TEST_REDIS_URL is set (as on GitHub). */
+    private App newServer() throws Exception {
+        App server = new App(new Config(0, dbUrl, System.getenv().getOrDefault("TEST_DB_USER", "sa"),
                 System.getenv().getOrDefault("TEST_DB_PASSWORD", ""),
+                System.getenv().getOrDefault("TEST_REDIS_URL", ""),
                 "http://localhost:" + fakeRunner.getAddress().getPort() + "/run", false));
-        app.start();
+        server.start();
+        return server;
     }
 
     @AfterEach
@@ -178,6 +188,47 @@ class PairPadTest {
     }
 
     @Test
+    void peopleOnTwoServersShareOneRoom() throws Exception {
+        assumeTrue(System.getenv("TEST_REDIS_URL") != null, "Needs Redis");
+        Person host = new Person("host");
+        Person guest = new Person("guest");
+        String code = host.createRoom();
+        guest.join(code);
+        try (App second = newServer()) {
+            guest.base = "http://localhost:" + second.port();
+            guest.cookies.getCookieStore().removeAll();
+            assertEquals(200, guest.call("POST", "/auth/login", guest.credentials()).statusCode());
+            Socket hostTab = host.open(code);
+            hostTab.next("welcome");
+            Socket guestTab = guest.open(code);
+            guestTab.next("welcome");
+
+            host.setAccess(code, guest.id, "EDIT");
+            guestTab.waitForAccess(guest.id, "EDIT");
+
+            // Both edit version 0 at the same moment. Exactly one may win.
+            hostTab.edit(0, "from host");
+            guestTab.edit(0, "from guest");
+            JsonNode hostAnswer = hostTab.nextOf("accepted", "stale");
+            JsonNode guestAnswer = guestTab.nextOf("accepted", "stale");
+            assertNotEquals(hostAnswer.get("type"), guestAnswer.get("type"));
+
+            hostTab.edit(1, "second edit");
+            JsonNode update;
+            do {
+                update = guestTab.next("code");
+            } while (update.get("version").asLong() < 2);
+            assertEquals("second edit", update.get("code").asText());
+
+            guestTab.send("{\"type\":\"chat\",\"text\":\"hi from server two\"}");
+            assertEquals("hi from server two", hostTab.next("chat").get("message").get("text").asText());
+
+            assertEquals(200, host.call("DELETE", "/rooms/" + code, "{}").statusCode());
+            assertEquals(1000, guestTab.closed.get(5, TimeUnit.SECONDS));
+        }
+    }
+
+    @Test
     void runSendsLanguageAndInput() throws Exception {
         Person host = new Person("host");
         String code = host.createRoom();
@@ -282,10 +333,24 @@ class PairPadTest {
 
         /** Waits for a message of this type, skipping others. */
         JsonNode next(String type) throws Exception {
+            return nextOf(type);
+        }
+
+        void waitForAccess(long userId, String access) throws Exception {
+            while (true) {
+                for (JsonNode member : next("members").get("members")) {
+                    if (member.get("userId").asLong() == userId && member.get("access").asText().equals(access)) {
+                        return;
+                    }
+                }
+            }
+        }
+
+        JsonNode nextOf(String... types) throws Exception {
             while (true) {
                 JsonNode message = inbox.poll(5, TimeUnit.SECONDS);
-                assertNotNull(message, "No '" + type + "' message arrived");
-                if (message.get("type").asText().equals(type)) {
+                assertNotNull(message, "No " + String.join(" or ", types) + " message arrived");
+                if (Arrays.asList(types).contains(message.get("type").asText())) {
                     return message;
                 }
             }

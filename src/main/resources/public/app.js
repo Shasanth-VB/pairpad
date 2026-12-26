@@ -14,6 +14,7 @@ let base = "";
 let version = 0;
 let waiting = false; // true while the server has not answered our last edit
 let sendTimer = null;
+let newestOnThisSocket = 0;
 
 // ---------- talking to the server ----------
 
@@ -119,6 +120,7 @@ function connect() {
   const scheme = location.protocol === "https:" ? "wss" : "ws";
   const current = new WebSocket(`${scheme}://${location.host}/ws/rooms/${room.code}`);
   socket = current;
+  newestOnThisSocket = 0;
   current.onmessage = (event) => socket === current && receive(JSON.parse(event.data));
   current.onclose = (event) => {
     if (socket !== current) return;
@@ -151,22 +153,26 @@ function receive(message) {
   switch (message.type) {
     case "welcome":
       // After a lost connection, anything typed but not sent is merged back in here.
-      if (waiting && message.code === sent) base = sent; // our last edit did arrive, only the reply was lost
-      takeServerCode(message.code, message.version);
-      waiting = false;
+      catchUp(message);
       $("chat-log").replaceChildren(...message.chat.map(chatLine));
       scrollChat();
       setStatus("Live");
       scheduleSend();
       break;
+    case "resync":
+      catchUp(message);
+      scheduleSend();
+      break;
     case "accepted":
       base = sent;
       version = message.version;
+      newestOnThisSocket = message.version;
       $("last-edit").textContent = "Last edit by you";
       waiting = false;
       scheduleSend();
       break;
     case "code":
+      if (message.version <= version) break; // already have it
       takeServerCode(message.code, message.version);
       $("last-edit").textContent = "Last edit by " + message.by;
       scheduleSend();
@@ -199,6 +205,13 @@ function receive(message) {
 
 let sent = "";
 
+/** The full code from the server, after joining or after the server lost touch for a while. */
+function catchUp(message) {
+  if (waiting && message.code === sent) base = sent; // our last edit did arrive, only the reply was lost
+  if (message.version >= newestOnThisSocket) takeServerCode(message.code, message.version);
+  waiting = false;
+}
+
 function scheduleSend() {
   if (!sendTimer) sendTimer = setTimeout(sendEdit, SEND_DELAY);
 }
@@ -217,6 +230,7 @@ function takeServerCode(code, newVersion) {
   setCode(merge(base, $("code").value, code));
   base = code;
   version = newVersion;
+  newestOnThisSocket = newVersion;
 }
 
 function setCode(text) {

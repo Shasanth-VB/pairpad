@@ -7,35 +7,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * A room that someone has open right now. The server holds the one true copy of the code.
- *
- * Every edit says which version it was based on. If that is still the current version, the edit is
- * accepted and the version goes up by one. If not, someone else got in first: the edit is refused,
- * and the sender's browser merges its change into the newer code and tries again.
- *
- * All methods lock the room, so everyone receives changes in the same order.
- */
+/** The people on this server who have one room open, and the newest code this server has seen for it. */
 class LiveRoom {
-    static final int MAX_CODE_LENGTH = 200_000;
-
     final long roomId;
+    final String code;
     private final Set<Client> clients = new LinkedHashSet<>();
-    private String content;
-    private long version;
+    private Document latest;
     private long savedVersion;
 
-    LiveRoom(long roomId, Document document) {
-        this.roomId = roomId;
-        this.content = document.content();
-        this.version = document.version();
-        this.savedVersion = version;
+    LiveRoom(Room room, Document saved) {
+        this.roomId = room.id();
+        this.code = room.code();
+        this.latest = saved;
+        this.savedVersion = saved.version();
     }
 
-    synchronized void add(Client client, List<?> chat) {
+    synchronized void add(Client client) {
         clients.add(client);
-        client.send(Json.write(Map.of("type", "welcome", "userId", client.user.id(),
-                "code", content, "version", version, "chat", chat)));
     }
 
     synchronized boolean remove(Client client) {
@@ -47,29 +35,8 @@ class LiveRoom {
         return clients.isEmpty();
     }
 
-    synchronized void edit(Client author, long baseVersion, String newContent) {
-        if (!author.access.canEdit()) {
-            author.send(Json.write(Map.of("type", "denied", "code", content, "version", version)));
-            return;
-        }
-        if (newContent.length() > MAX_CODE_LENGTH) {
-            author.send(Json.write(Map.of("type", "error", "message", "This file is too long to share.")));
-            return;
-        }
-        if (baseVersion != version) {
-            author.send(Json.write(Map.of("type", "stale")));
-            return;
-        }
-        content = newContent;
-        version++;
-        author.send(Json.write(Map.of("type", "accepted", "version", version)));
-        String update = Json.write(Map.of("type", "code", "code", content, "version", version,
-                "by", author.user.username()));
-        for (Client client : clients) {
-            if (client != author) {
-                client.send(update);
-            }
-        }
+    synchronized List<Client> clients() {
+        return List.copyOf(clients);
     }
 
     synchronized void broadcast(Object message) {
@@ -77,13 +44,30 @@ class LiveRoom {
         clients.forEach(client -> client.send(json));
     }
 
-    synchronized List<Client> clients() {
-        return List.copyOf(clients);
+    /** An edit was accepted. Its author only needs the new version number; everyone else needs the code. */
+    synchronized void deliver(Document document, String authorClientId, String by) {
+        remember(document);
+        String update = Json.write(Map.of("type", "code", "code", document.content(),
+                "version", document.version(), "by", by));
+        for (Client client : clients) {
+            client.send(client.id.equals(authorClientId)
+                    ? Json.write(Map.of("type", "accepted", "version", document.version())) : update);
+        }
     }
 
-    /** The current code if it has changed since the last save, otherwise null. */
+    synchronized void remember(Document document) {
+        if (document.version() > latest.version()) {
+            latest = document;
+        }
+    }
+
+    synchronized Document latest() {
+        return latest;
+    }
+
+    /** The newest code if it has not been saved yet, otherwise null. */
     synchronized Document unsaved() {
-        return version == savedVersion ? null : new Document(content, version);
+        return latest.version() > savedVersion ? latest : null;
     }
 
     synchronized void markSaved(long version) {
